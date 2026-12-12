@@ -128,6 +128,17 @@ Offline and have unknown quota. The provider has no OAuth account picker or infe
   reports known zero usage and another family is active. Unknown usage stays visible, as does every family when
   all are untouched. Provider details always list every reported family. This display-only filter preserves the
   snapshot, raw CLI JSON, and menu-bar ranking; the menu bar still ranks by highest used.
+  In Time, choose **Gemini 5-hour: Resets in** and **Gemini weekly: Resets in** beside the corresponding
+  percentages to pin both lines to that family's own buckets. The Claude/GPT choices work the same way.
+  A named countdown disappears, along with its separator, when that bucket has no reset timestamp; it never
+  substitutes another family's timer. Generic reset tokens remain independent: plain **Resets in** follows Auto,
+  and **Weekly: Resets in** follows the generic weekly cadence.
+- Antigravity reports every model family the plan covers, so an account that only uses Gemini still receives a
+  Claude/GPT pair with zero usage. Widgets and menus hide a family once every lane in it reports known zero usage.
+  A family with unknown usage stays visible, and every family remains visible when all are untouched, for example
+  right after a weekly reset. Provider details is the diagnostic surface and always lists every family, the same
+  principle it already applies to cost data. The filter is display-only: the snapshot, raw CLI JSON, and menu-bar
+  ranking still see every window, and menu-bar selection ranks by highest used, so an untouched family never wins.
 - The dashboard-v1 payload keeps every family for its script clients and marks the lanes of an untouched family with
   `idle` instead. The `codexbar serve` web UI skips those rows without repeating the family rule in JavaScript. See `docs/dashboard-api.md`.
 - CLI text and `cards` render quota-summary buckets once, using the same idle-family visibility rule. Missing or disabled quota stays unavailable, including in brief cards, while reset context remains visible. Raw JSON retains every bucket.
