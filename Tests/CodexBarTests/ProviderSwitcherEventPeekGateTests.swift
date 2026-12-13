@@ -7,17 +7,26 @@ import Testing
 struct ProviderSwitcherEventPeekGateTests {
     @Test
     func `first check always peeks`() {
-        let gate = ProviderSwitcherEventPeekGate(eventTypes: [.keyDown], counterProvider: { _ in 7 })
+        let clock = ManualClock()
+        let gate = ProviderSwitcherEventPeekGate(
+            eventTypes: [.keyDown],
+            counterProvider: { _ in 7 },
+            now: { clock.time })
         #expect(gate.shouldPeek())
     }
 
     @Test
     func `unchanged counters skip the peek`() {
-        let gate = ProviderSwitcherEventPeekGate(eventTypes: [.keyDown, .leftMouseDown], counterProvider: { _ in 7 })
+        let clock = ManualClock()
+        let gate = ProviderSwitcherEventPeekGate(
+            eventTypes: [.keyDown, .leftMouseDown],
+            counterProvider: { _ in 7 },
+            now: { clock.time })
         #expect(gate.shouldPeek())
         gate.observeQueueEmpty(afterFindingEvent: false)
         #expect(gate.shouldPeek())
         gate.observeQueueEmpty(afterFindingEvent: false)
+        clock.advance(past: ProviderSwitcherEventPeekGate.queueCatchUpWindow)
         #expect(!gate.shouldPeek())
         #expect(!gate.shouldPeek())
     }
@@ -25,32 +34,39 @@ struct ProviderSwitcherEventPeekGateTests {
     @Test
     func `any advanced counter re-enables the peek`() {
         var keyDownCount: UInt32 = 1
+        let clock = ManualClock()
         let gate = ProviderSwitcherEventPeekGate(
             eventTypes: [.keyDown, .leftMouseDown],
-            counterProvider: { type in type == .keyDown ? keyDownCount : 3 })
+            counterProvider: { type in type == .keyDown ? keyDownCount : 3 },
+            now: { clock.time })
         #expect(gate.shouldPeek())
         gate.observeQueueEmpty(afterFindingEvent: false)
         #expect(gate.shouldPeek())
         gate.observeQueueEmpty(afterFindingEvent: false)
+        clock.advance(past: ProviderSwitcherEventPeekGate.queueCatchUpWindow)
         #expect(!gate.shouldPeek())
         keyDownCount += 1
         #expect(gate.shouldPeek())
         gate.observeQueueEmpty(afterFindingEvent: false)
         #expect(gate.shouldPeek())
         gate.observeQueueEmpty(afterFindingEvent: false)
+        clock.advance(past: ProviderSwitcherEventPeekGate.queueCatchUpWindow)
         #expect(!gate.shouldPeek())
     }
 
     @Test
     func `counter change keeps one follow up peek for AppKit queue delivery`() {
         var keyDownCount: UInt32 = 1
+        let clock = ManualClock()
         let gate = ProviderSwitcherEventPeekGate(
             eventTypes: [.keyDown],
-            counterProvider: { _ in keyDownCount })
+            counterProvider: { _ in keyDownCount },
+            now: { clock.time })
         #expect(gate.shouldPeek())
         gate.observeQueueEmpty(afterFindingEvent: false)
         #expect(gate.shouldPeek())
         gate.observeQueueEmpty(afterFindingEvent: false)
+        clock.advance(past: ProviderSwitcherEventPeekGate.queueCatchUpWindow)
         #expect(!gate.shouldPeek())
 
         keyDownCount += 1
@@ -58,19 +74,23 @@ struct ProviderSwitcherEventPeekGateTests {
         gate.observeQueueEmpty(afterFindingEvent: false)
         #expect(gate.shouldPeek())
         gate.observeQueueEmpty(afterFindingEvent: false)
+        clock.advance(past: ProviderSwitcherEventPeekGate.queueCatchUpWindow)
         #expect(!gate.shouldPeek())
     }
 
     @Test
     func `queued unhandled event burst keeps peeking until the queue is empty`() throws {
         var eventCount: UInt32 = 1
+        let clock = ManualClock()
         let gate = ProviderSwitcherEventPeekGate(
             eventTypes: [.keyUp],
-            counterProvider: { _ in eventCount })
+            counterProvider: { _ in eventCount },
+            now: { clock.time })
         #expect(gate.shouldPeek())
         gate.observeQueueEmpty(afterFindingEvent: false)
         #expect(gate.shouldPeek())
         gate.observeQueueEmpty(afterFindingEvent: false)
+        clock.advance(past: ProviderSwitcherEventPeekGate.queueCatchUpWindow)
         #expect(!gate.shouldPeek())
 
         eventCount += 3
@@ -85,19 +105,23 @@ struct ProviderSwitcherEventPeekGateTests {
         gate.observeQueueEmpty(afterFindingEvent: false)
         #expect(gate.shouldPeek())
         gate.observeQueueEmpty(afterFindingEvent: false)
+        clock.advance(past: ProviderSwitcherEventPeekGate.queueCatchUpWindow)
         #expect(!gate.shouldPeek())
     }
 
     @Test
     func `handled event keeps peeking for delayed sibling from same counter snapshot`() throws {
         var eventCount: UInt32 = 1
+        let clock = ManualClock()
         let gate = ProviderSwitcherEventPeekGate(
             eventTypes: [.keyUp],
-            counterProvider: { _ in eventCount })
+            counterProvider: { _ in eventCount },
+            now: { clock.time })
         #expect(gate.shouldPeek())
         gate.observeQueueEmpty(afterFindingEvent: false)
         #expect(gate.shouldPeek())
         gate.observeQueueEmpty(afterFindingEvent: false)
+        clock.advance(past: ProviderSwitcherEventPeekGate.queueCatchUpWindow)
         #expect(!gate.shouldPeek())
 
         eventCount += 2
@@ -111,16 +135,22 @@ struct ProviderSwitcherEventPeekGateTests {
 
         #expect(gate.shouldPeek())
         gate.observeQueueEmpty(afterFindingEvent: false)
+        clock.advance(past: ProviderSwitcherEventPeekGate.queueCatchUpWindow)
         #expect(!gate.shouldPeek())
     }
 
     @Test
     func `held key keeps peeking for uncounted autorepeat events`() throws {
-        let gate = ProviderSwitcherEventPeekGate(eventTypes: [.keyDown, .keyUp], counterProvider: { _ in 7 })
+        let clock = ManualClock()
+        let gate = ProviderSwitcherEventPeekGate(
+            eventTypes: [.keyDown, .keyUp],
+            counterProvider: { _ in 7 },
+            now: { clock.time })
         #expect(gate.shouldPeek())
         gate.observeQueueEmpty(afterFindingEvent: false)
         #expect(gate.shouldPeek())
         gate.observeQueueEmpty(afterFindingEvent: false)
+        clock.advance(past: ProviderSwitcherEventPeekGate.queueCatchUpWindow)
         #expect(!gate.shouldPeek())
 
         try gate.observe(Self.keyEvent(type: .keyDown, keyCode: 124))
@@ -130,6 +160,37 @@ struct ProviderSwitcherEventPeekGateTests {
         try gate.observe(Self.keyEvent(type: .keyUp, keyCode: 124))
         #expect(gate.shouldPeek())
         gate.observeQueueEmpty(afterFindingEvent: false)
+        clock.advance(past: ProviderSwitcherEventPeekGate.queueCatchUpWindow)
+        #expect(!gate.shouldPeek())
+    }
+
+    @Test
+    func `counter change keeps peeking while AppKit is still queueing the event`() {
+        // #5219: on macOS 27 a physical shortcut can reach AppKit's queue several run-loop
+        // passes after WindowServer advances the key counter. Two empty peeks are not enough.
+        var keyDownCount: UInt32 = 1
+        let clock = ManualClock()
+        let gate = ProviderSwitcherEventPeekGate(
+            eventTypes: [.keyDown],
+            counterProvider: { _ in keyDownCount },
+            now: { clock.time })
+        #expect(gate.shouldPeek())
+        gate.observeQueueEmpty(afterFindingEvent: false)
+        #expect(gate.shouldPeek())
+        gate.observeQueueEmpty(afterFindingEvent: false)
+        clock.advance(past: ProviderSwitcherEventPeekGate.queueCatchUpWindow)
+        #expect(!gate.shouldPeek())
+
+        keyDownCount += 1
+        for _ in 0..<6 {
+            #expect(gate.shouldPeek())
+            gate.observeQueueEmpty(afterFindingEvent: false)
+            clock.time += ProviderSwitcherEventPeekGate.queueCatchUpWindow / 10
+        }
+        #expect(gate.shouldPeek())
+
+        clock.advance(past: ProviderSwitcherEventPeekGate.queueCatchUpWindow)
+        #expect(!gate.shouldPeek())
         #expect(!gate.shouldPeek())
     }
 
@@ -145,5 +206,13 @@ struct ProviderSwitcherEventPeekGateTests {
             charactersIgnoringModifiers: "",
             isARepeat: false,
             keyCode: keyCode))
+    }
+}
+
+private final class ManualClock {
+    var time: TimeInterval = 0
+
+    func advance(past window: TimeInterval) {
+        self.time += window + 0.001
     }
 }

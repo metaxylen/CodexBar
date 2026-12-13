@@ -18,15 +18,26 @@ final class ProviderSwitcherEventPeekGate {
     private var lastCounters: [UInt32]?
     private var heldKeyCodes: Set<UInt16> = []
     private var emptyPeekBudget = 0
+    private var catchUpDeadline: TimeInterval?
+    private let now: () -> TimeInterval
+
+    /// How long the gate keeps peeking after a counter advances, even when the queue looks
+    /// empty. On macOS 27 WindowServer can advance a counter several run-loop passes before
+    /// AppKit queues the matching NSEvent, so a fixed number of empty peeks can expire while
+    /// a physical shortcut is still on its way (#5219). The window only follows a counter
+    /// change, so hover-only tracking still skips the peek.
+    static let queueCatchUpWindow: TimeInterval = 0.25
 
     init(
         eventTypes: [CGEventType],
         counterProvider: @escaping (CGEventType) -> UInt32 = { type in
             CGEventSource.counterForEventType(.combinedSessionState, eventType: type)
-        })
+        },
+        now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime })
     {
         self.eventTypes = eventTypes
         self.counterProvider = counterProvider
+        self.now = now
     }
 
     /// True when an event of a monitored kind may have been posted since the last check.
@@ -39,13 +50,22 @@ final class ProviderSwitcherEventPeekGate {
             // one pass before AppKit queues the NSEvent, so require two empty peeks before
             // considering the queue caught up.
             self.emptyPeekBudget = max(self.emptyPeekBudget, 2)
+            self.catchUpDeadline = self.now() + Self.queueCatchUpWindow
         }
         // CoreGraphics does not count key autorepeat events. Keep peeking while a key is
         // held so repeated provider-navigation events are still handled.
         if !self.heldKeyCodes.isEmpty {
             return true
         }
-        return self.emptyPeekBudget > 0
+        if self.emptyPeekBudget > 0 {
+            return true
+        }
+        guard let deadline = self.catchUpDeadline else { return false }
+        if self.now() < deadline {
+            return true
+        }
+        self.catchUpDeadline = nil
+        return false
     }
 
     func observe(_ event: NSEvent) {
